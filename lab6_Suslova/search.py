@@ -1,6 +1,6 @@
-"""Поиск: один критерий — словарь-индекс, несколько — пересечение множеств."""
+"""Поиск: один критерий – словарь-индекс, несколько – пересечение множеств."""
 
-def _intersect(sets):
+def intersect(sets):
     result = None
     for s in sets:
         result = s if result is None else result & s
@@ -31,7 +31,7 @@ def by_volume_range(reg, lo, hi):
 
 def multi(reg, *, product=None, destination=None, status=None,
           date_from=None, date_to=None, volume_lo=None, volume_hi=None):
-    """Составной поиск: каждый критерий даёт множество, итог — их пересечение."""
+    """Составной поиск: каждый критерий даёт множество, итог – их пересечение."""
     sets = []
     if product:
         sets.append(by_product(reg, product))
@@ -43,4 +43,4 @@ def multi(reg, *, product=None, destination=None, status=None,
         sets.append(by_date_range(reg, date_from or "", date_to or "9999-12-31"))
     if volume_lo is not None or volume_hi is not None:
         sets.append(by_volume_range(reg, volume_lo or 0, volume_hi or 1e18))
-    return _intersect(sets)
+    return intersect(sets)

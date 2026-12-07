@@ -1,10 +1,13 @@
 """Консольное меню диспетчерской."""
 import argparse
-from models import make_shipment, add_reference, DICTS, PRODUCTS, STATUSES, TRANSPORT
+
+from models import (make_shipment, add_reference, remove_reference,
+                    DICTS, PRODUCTS, STATUSES, TRANSPORT)
 from storage import Registry
 from search import multi
 from sorting import sort_ids, sort_by_keys
 from report import table, summary
+
 
 def seed(reg):
     demo = [
@@ -18,8 +21,10 @@ def seed(reg):
         reg.add(make_shipment(reg.next_id(), date, product, volume,
                               dest, transport, status))
 
+
 def ask(prompt):
     return input(prompt).strip()
+
 
 def cmd_add(reg):
     try:
@@ -38,6 +43,7 @@ def cmd_add(reg):
     reg.add(rec)
     print(f"добавлено id={rec['id']}")
 
+
 def cmd_delete(reg):
     try:
         sid = int(ask("ID для удаления: "))
@@ -46,13 +52,14 @@ def cmd_delete(reg):
         return
     print("удалено" if reg.delete(sid) else "такого ID нет")
 
+
 def cmd_list_all(reg):
     ids = sort_ids(reg, reg.all_ids(), "date")
     print(table(reg, ids) if ids else "реестр пуст")
     print(f"записей: {len(ids)}")
 
+
 def cmd_add_ref(reg):
-    """Команда 7: пополнение справочника-множества без перезапуска."""
     name = ask("Справочник (products/statuses/transports): ")
     if name not in DICTS:
         print("нет такого справочника")
@@ -65,6 +72,33 @@ def cmd_add_ref(reg):
         return
     print("добавлено" if added else "уже есть")
 
+
+def cmd_remove_ref(reg):
+    """5.2.1: удаление значения с проверкой ссылок по индексам/записям."""
+    name = ask("Справочник (products/statuses/transports): ")
+    if name not in DICTS:
+        print("нет такого справочника")
+        return
+    value = ask("Значение для удаления: ")
+    if name == "products":
+        refs = set(reg.by_product.get(value, ()))
+    elif name == "statuses":
+        refs = set(reg.by_status.get(value, ()))
+    elif name == "transports":
+        refs = {sid for sid, r in reg.records.items() if r["transport"] == value}
+    else:
+        refs = set()
+    if refs:
+        print(f"нельзя удалить: значение используется в записях {sorted(refs)}")
+        return
+    try:
+        remove_reference(name, value)
+    except KeyError as exc:
+        print(f"ошибка: {exc}")
+        return
+    print("удалено")
+
+
 def cmd_search(reg):
     print("Пустой критерий = не учитывать.")
     product = ask("Продукт: ") or None
@@ -76,25 +110,29 @@ def cmd_search(reg):
         vol_lo = float(ask("Объём от (Enter = без ограничения): ") or 0) or None
         vol_hi = float(ask("Объём до (Enter = без ограничения): ") or 0) or None
     except ValueError:
-        print("объём должен быть числом")
+        print("Объём должен быть числом")
         return
     ids = multi(reg, product=product, destination=dest, status=status,
-                date_from=d_from, date_to=d_to, volume_lo=vol_lo, volume_hi=vol_hi)
+                date_from=d_from, date_to=d_to,
+                volume_lo=vol_lo, volume_hi=vol_hi)
     ids = sort_ids(reg, ids, "date")
     print(table(reg, ids) if ids else "ничего не найдено")
     print(f"записей: {len(ids)}")
+
 
 def cmd_sort(reg):
     key = ask("Ключ (id/date/product/volume/destination/transport/status) [date]: ") or "date"
     second = ask("Второй ключ (Enter = нет): ") or None
     direction = ask("Направление (asc/desc) [asc]: ") or "asc"
     try:
-        ids = sort_by_keys(reg, reg.all_ids(), key, *([] if second is None else [second]),
+        ids = sort_by_keys(reg, reg.all_ids(), key,
+                           *([second] if second else []),
                            reverse=(direction == "desc"))
     except ValueError as exc:
         print(exc)
         return
     print(table(reg, ids))
+
 
 def cmd_summary(reg):
     ids = reg.all_ids()
@@ -104,12 +142,50 @@ def cmd_summary(reg):
     s = summary(reg, ids)
     print("Объём по продуктам, т:")
     for product, tons in sorted(s["volume_by_product"].items()):
-        print(f" {product:<22} {tons:,.0f}".replace(",", " "))
+        print(f"  {product:<22} {tons:.0f}".replace(",", " "))
     print("Объём по статусам, т:")
     for status, tons in sorted(s["volume_by_status"].items()):
-        print(f" {status:<12} {tons:,.0f}".replace(",", " "))
+        print(f"  {status:<12} {tons:.0f}".replace(",", " "))
     print(f"Уникальных пунктов назначения: {s['unique_destinations']} "
           f"(из {s['shipments']} записей)")
+
+
+def cmd_edit(reg):
+    """5.2.2: редактирование записи, меню 9."""
+    try:
+        sid = int(ask("ID для редактирования: "))
+    except ValueError:
+        print("ID - целое число")
+        return
+    rec = reg.get(sid)
+    if rec is None:
+        print("нет такого ID")
+        return
+    print("Текущая:", rec)
+    print("Пустая строка = не менять")
+    fields = {}
+    for field in ("date", "product", "volume", "destination",
+                  "transport", "status"):
+        val = ask(f"{field} [{rec[field]}]: ")
+        if not val:
+            continue
+        if field == "volume":
+            try:
+                val = float(val)
+            except ValueError:
+                print("объём должен быть числом")
+                return
+        fields[field] = val
+    if not fields:
+        print("нечего менять")
+        return
+    try:
+        ok = reg.edit(sid, **fields)
+    except (ValueError, KeyError) as exc:
+        print(f"ошибка: {exc}")
+        return
+    print("обновлено" if ok else "не найдено")
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -130,13 +206,15 @@ def main():
         "5": ("Сортировка", cmd_sort),
         "6": ("Сводка", cmd_summary),
         "7": ("Пополнить справочник (products/statuses/transports)", cmd_add_ref),
+        "8": ("Удалить значение из справочника", cmd_remove_ref),     # 5.2.1
+        "9": ("Редактировать запись", cmd_edit),                       # 5.2.2
         "0": ("Выход", None),
     }
     while True:
         print()
         for k, (label, _) in menu.items():
-            print(f" {k}. {label}")
-        choice = input("> ").strip()
+            print(f"  {k}. {label}")
+        choice = input("\\> ").strip()
         if choice == "0":
             break
         _, fn = menu.get(choice, (None, None))
@@ -144,6 +222,7 @@ def main():
             print("нет такой команды")
         else:
             fn(reg)
+
 
 if __name__ == "__main__":
     main()

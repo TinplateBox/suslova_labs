@@ -1,8 +1,10 @@
 """Реестр (таблица) и сводка по отгрузкам."""
 from collections import defaultdict
 
+
 def table(reg, ids, widths=(6, 12, 22, 10, 26, 9, 12)):
-    head = ["ID", "Дата", "Продукт", "т", "Пункт назначения", "Трансп.", "Статус"]
+    head = ["ID", "Дата", "Продукт", "т", "Пункт назначения",
+            "Трансп.", "Статус"]
     lines = [" | ".join(h.ljust(w) for h, w in zip(head, widths))]
     for sid in ids:
         r = reg.records[sid]
@@ -10,6 +12,7 @@ def table(reg, ids, widths=(6, 12, 22, 10, 26, 9, 12)):
                                    "destination", "transport", "status")]
         lines.append(" | ".join(v.ljust(w)[:w] for v, w in zip(row, widths)))
     return "\n".join(lines)
+
 
 def summary(reg, ids):
     by_product = defaultdict(float)

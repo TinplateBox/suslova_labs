@@ -2,16 +2,19 @@
 import json
 import os
 
+from models import FIELDS, make_shipment
+
+
 class Registry:
     def __init__(self, path="shipments.json"):
         self.path = path
-        self.records = {}  # id -> запись (dict)
-        self.by_product = {}  # значение -> set[int]
+        self.records = {}          # id -> запись (dict)
+        self.by_product = {}       # значение -> set[int]
         self.by_destination = {}
         self.by_status = {}
         self.load()
 
-    # --- индексы ---------------------------------------------------------
+    # ---------- индексы ----------
     def _index_add(self, rec):
         for index, field in ((self.by_product, "product"),
                              (self.by_destination, "destination"),
@@ -25,7 +28,7 @@ class Registry:
             ids = index.get(rec[field])
             if ids is not None:
                 ids.discard(rec["id"])
-                if not ids:
+                if not ids:                     # ключ удаляем, а не оставляем set()
                     del index[rec[field]]
 
     def _rebuild_indexes(self):
@@ -35,7 +38,7 @@ class Registry:
         for rec in self.records.values():
             self._index_add(rec)
 
-    # --- персистентность -------------------------------------------------
+    # ---------- персистентность ----------
     def load(self):
         if not os.path.exists(self.path):
             return
@@ -48,7 +51,7 @@ class Registry:
         with open(self.path, "w", encoding="utf-8") as fh:
             json.dump(self.records, fh, ensure_ascii=False, indent=2)
 
-    # --- операции --------------------------------------------------------
+    # ---------- операции ----------
     def next_id(self):
         return max(self.records, default=0) + 1
 
@@ -69,3 +72,28 @@ class Registry:
 
     def all_ids(self):
         return set(self.records)
+
+    # ---------- 5.2.2 редактирование ----------
+    def edit(self, shipment_id, **fields):
+        """Меняет запись с пересборкой индексов по изменяемым полям.
+        Возвращает True/False (найдено/нет)."""
+        rec = self.records.get(shipment_id)
+        if rec is None:
+            return False
+        for k in fields:
+            if k == "id" or k not in FIELDS:
+                raise ValueError(f"нельзя редактировать поле: {k!r}")
+
+        merged = {**rec, **fields}
+        # пересобираем запись и заодно заново валидируем справочниками
+        new_rec = make_shipment(
+            merged["id"], merged["date"], merged["product"],
+            merged["volume"], merged["destination"],
+            merged["transport"], merged["status"],
+        )
+        # сначала снять старые ссылки, потом положить новые — иначе индексы врут
+        self._index_remove(rec)
+        self.records[shipment_id] = new_rec
+        self._index_add(new_rec)
+        self.save()
+        return True
