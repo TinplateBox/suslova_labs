@@ -9,8 +9,17 @@ def intersect(sets):
 def by_product(reg, value):
     return set(reg.by_product.get(value, ()))
 
-def by_destination(reg, value):
+def by_destination_exact(reg, value):
+    """Точный поиск по индексу (O(1))."""
     return set(reg.by_destination.get(value, ()))
+
+def by_destination(reg, value):
+    """Поиск по подстроке (O(n)), как требует 6.2."""
+    needle = value.strip()
+    if not needle:
+        return set()
+    return {sid for sid, rec in reg.records.items() 
+            if needle in rec["destination"]}
 
 def by_status(reg, value):
     return set(reg.by_status.get(value, ()))
@@ -31,12 +40,11 @@ def by_volume_range(reg, lo, hi):
 
 def multi(reg, *, product=None, destination=None, status=None,
           date_from=None, date_to=None, volume_lo=None, volume_hi=None):
-    """Составной поиск: каждый критерий даёт множество, итог – их пересечение."""
     sets = []
     if product:
         sets.append(by_product(reg, product))
     if destination:
-        sets.append(by_destination(reg, destination))
+        sets.append(by_destination(reg, destination))  # здесь теперь подстрока
     if status:
         sets.append(by_status(reg, status))
     if date_from is not None or date_to is not None:
