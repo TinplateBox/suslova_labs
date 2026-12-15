@@ -64,7 +64,7 @@ def t04_add_reference_twice():
     raises(KeyError, lambda: add_reference("no_such", "x"))
 
 def t05_shipment_after_refill():
-    rec = make_shipment(reg.next_id(), "2026-11-30", "Керосин ТС-1", 1200, "НПЗ Омск", "жд", "план")
+    rec = make_shipment(reg.next_id(), "2026-11-30", "Керосин ТС-1", 1200, "ГНС Челябинск", "жд", "план")
     assert rec["product"] == "Керосин ТС-1"
     raises(ValueError, lambda: make_shipment(99, "2026-11-30", "Керосин ТС-2", 100, "НПЗ Омск", "жд", "план"))
     reg.add(rec)  # id=6
@@ -119,6 +119,9 @@ def t11_new_ops():
     assert add_reference("products", "Тест-маркер") is True
     ok, reason = reg.remove_reference("products", "Тест-маркер")
     assert ok is True and "Тест-маркер" not in PRODUCTS
+
+    ok, reason = reg.remove_reference("products", "Керосин ТС-1")
+    assert ok is True and "Керосин ТС-1" not in PRODUCTS
     
     ids_sorted = sort_by_keys(reg, reg.all_ids(), "date")
     assert binary_search(reg, ids_sorted, "date", "2026-11-20") == 4

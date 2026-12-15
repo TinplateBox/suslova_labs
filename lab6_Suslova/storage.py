@@ -1,7 +1,7 @@
 import json
 import os
 import models
-from models import FIELDS, make_shipment, DICTS
+from models import DICTS
 
 
 class Registry:

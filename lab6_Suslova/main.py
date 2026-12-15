@@ -1,12 +1,11 @@
 """Консольное меню диспетчерской."""
 import argparse
-import os
 
-from models import (make_shipment, add_reference, remove_reference,
+from models import (make_shipment, add_reference,
                     DICTS, PRODUCTS, STATUSES, TRANSPORT)
 from storage import Registry
 from search import multi
-from sorting import sort_by_keys, sort_ids
+from sorting import sort_by_keys
 from report import table, summary, export_summary
 
 
@@ -150,6 +149,8 @@ def cmd_export(reg):
         return
     if export_summary(reg, ids):
         print("сводка записана в summary.json")
+    else:
+        print("Не удалось записать сводку")
 
 
 def cmd_edit(reg):
